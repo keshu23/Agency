@@ -25,8 +25,9 @@ export const agency = {
     name: "Agency",
     tagline: "Your Partner in Digital Growth.",
     email: "hello@agency.com",
-    whatsappDisplay: "+91 98765 43210",
-    whatsappLink: "https://wa.me/919876543210",
+    whatsappDisplay: "+91 90983 56185",
+    whatsappLink: "https://wa.me/919098356185",
+    whatsappContactName: "Keshav Jha",
     location: "New Delhi, India",
     socials: [{
             label: "Instagram",
@@ -240,10 +241,10 @@ export const founders = [{
     },
     {
         badge: "Co-Founder",
-        name: "Aarav Mehta",
-        role: "Creative & Digital Operations Lead",
-        bio: "Leads social media strategy, video production, brand design and client delivery operations — keeping every campaign sharp and on schedule.",
-        photo: "https://images.unsplash.com/photo-1765776830139-72b2184dae5a?q=80&w=800&auto=format&fit=crop",
+        name: "Tejesh Sahu",
+        role: "Python Developer | FastAPI | PHP | Laravel",
+        bio: "Builds REST APIs and database-driven web applications using FastAPI and Laravel, working with MySQL and PostgreSQL to manage data and JavaScript to connect forms and tables to backend APIs. Hands-on experience includes CRUD operations, form validation, API testing with Postman, and debugging — with a focus on writing clean, readable code that's easy to maintain.",
+        photo: "/images/founder-3.jpg",
     },
 ];
 

@@ -146,7 +146,9 @@ export default function Contact({ selectedService }) {
                   <MessageCircle className="w-4 h-4 text-emerald-400" />
                 </span>
                 <span>
-                  <span className="block text-xs text-zinc-500">WhatsApp</span>
+                  <span className="block text-xs text-zinc-500">
+                    WhatsApp · {agency.whatsappContactName}
+                  </span>
                   <span className="block text-sm font-medium text-zinc-200 group-hover:text-white">
                     {agency.whatsappDisplay} — chat with us
                   </span>

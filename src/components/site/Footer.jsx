@@ -105,7 +105,14 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-3">
                 <Phone className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
-                <span>{agency.whatsappDisplay} (WhatsApp)</span>
+                <a
+                  href={agency.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  {agency.whatsappDisplay} (WhatsApp · {agency.whatsappContactName})
+                </a>
               </li>
               <li className="flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
