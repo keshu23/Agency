@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +12,7 @@ import {
   Send,
   Loader2,
   CheckCircle2,
+  AlertCircle,
   Instagram,
   Facebook,
   Linkedin,
@@ -24,23 +27,28 @@ import {
 } from "@/components/ui/select";
 import { Reveal } from "@/components/Reveal";
 import { agency, serviceOptions, budgetOptions } from "@/data/siteConfig";
+import { trackEvent } from "@/lib/analytics";
 
 const socialIcons = { Instagram, Facebook, Linkedin, Twitter };
 
 const schema = z.object({
-  name: z.string().min(2, "Please enter your name"),
-  business_name: z.string().min(2, "Please enter your business name"),
-  email: z.string().email("Enter a valid email address"),
-  phone: z.string().max(40).optional().or(z.literal("")),
-  service: z.string().min(1, "Please select a service"),
+  name: z.string().trim().min(2, "Please enter your name"),
+  business_name: z.string().trim().max(160).optional().or(z.literal("")),
+  email: z.string().trim().email("Enter a valid email address"),
+  phone: z.string().trim().max(40).optional().or(z.literal("")),
+  service: z.string().min(1, "Please select a project type"),
   budget: z.string().optional().or(z.literal("")),
-  details: z.string().min(10, "Tell us a little more (at least 10 characters)"),
+  details: z
+    .string()
+    .trim()
+    .min(10, "Tell us a little more (at least 10 characters)"),
+  website: z.string().optional().or(z.literal("")),
 });
 
 const field =
-  "w-full h-11 rounded-xl bg-white/[0.04] border border-white/10 px-4 text-sm text-white placeholder:text-zinc-600 focus:border-blue-500/60 focus:outline-none transition-colors";
+  "w-full h-11 rounded-xl bg-white/[0.04] border border-white/10 px-4 text-sm text-white placeholder:text-zinc-500 focus:border-blue-500/60 focus:outline-none transition-colors";
 
-export default function Contact({ selectedService }) {
+export default function Contact({ selectedService, selectedBudget }) {
   const {
     register,
     handleSubmit,
@@ -58,44 +66,89 @@ export default function Contact({ selectedService }) {
       service: "",
       budget: "",
       details: "",
+      website: "",
     },
   });
 
   const [flash, setFlash] = useState(false);
   const [submitted, setSubmitted] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
 
   useEffect(() => {
     if (selectedService) {
       setValue("service", selectedService, { shouldValidate: true });
       setSubmitted(null);
+      setSubmitError(null);
       setFlash(true);
       const t = setTimeout(() => setFlash(false), 1800);
       return () => clearTimeout(t);
     }
   }, [selectedService, setValue]);
 
+  useEffect(() => {
+    if (selectedBudget) {
+      setValue("budget", selectedBudget, { shouldValidate: true });
+    }
+  }, [selectedBudget, setValue]);
+
   const onSubmit = async (values) => {
-    await new Promise((r) => setTimeout(r, 400));
-    setSubmitted(values);
-    toast.success(
-      "Inquiry received! One of our founders will reach out within 24 hours."
-    );
-    reset();
+    setSubmitError(null);
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || !result.ok) {
+        const message =
+          result.error ||
+          "Unable to send inquiry right now. Please email or WhatsApp us directly.";
+        setSubmitError({ message, values });
+        toast.error(message);
+        return;
+      }
+
+      setSubmitted(values);
+      trackEvent("contact_form_submit", {
+        project_type: values.service,
+        budget_range: values.budget || "not_specified",
+      });
+      trackEvent("generate_lead", {
+        currency: "INR",
+        project_type: values.service,
+      });
+      toast.success(
+        "Inquiry received! One of our founders will reach out within 24 hours."
+      );
+      reset();
+    } catch {
+      const message =
+        "Network error while submitting your inquiry. Please retry or reach us via WhatsApp.";
+      setSubmitError({ message, values });
+      toast.error(message);
+    }
   };
 
   const buildMailto = (values) => {
+    const businessLabel = values.business_name
+      ? ` — ${values.business_name}`
+      : "";
     const subject = encodeURIComponent(
-      `Project Inquiry (${values.service}) — ${values.business_name}`
+      `Project Inquiry (${values.service})${businessLabel}`
     );
     const body = encodeURIComponent(
-      `Name: ${values.name}\nBusiness: ${values.business_name}\nEmail: ${values.email}\nPhone: ${values.phone || "N/A"}\nService: ${values.service}\nBudget: ${values.budget || "Not specified"}\n\nProject Details:\n${values.details}`
+      `Name: ${values.name}\nBusiness: ${values.business_name || "N/A"}\nEmail: ${values.email}\nPhone: ${values.phone || "N/A"}\nProject Type: ${values.service}\nBudget Range: ${values.budget || "Not specified"}\n\nMessage:\n${values.details}`
     );
     return `mailto:${agency.email}?subject=${subject}&body=${body}`;
   };
 
   const Err = ({ name }) =>
     errors[name] ? (
-      <p className="text-xs text-red-400 mt-1.5">{errors[name].message}</p>
+      <p role="alert" className="text-xs text-red-400 mt-1.5">
+        {errors[name].message}
+      </p>
     ) : null;
 
   return (
@@ -136,10 +189,10 @@ export default function Contact({ selectedService }) {
                   </span>
                 </span>
               </a>
-              <button
-                onClick={() =>
-                  window.open(agency.whatsappLink, "_blank", "noopener")
-                }
+              <a
+                href={agency.whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="w-full flex items-center gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 hover:border-emerald-500/40 transition-colors group text-left"
               >
                 <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600/20 to-emerald-500/10 border border-white/10 flex items-center justify-center shrink-0">
@@ -153,7 +206,7 @@ export default function Contact({ selectedService }) {
                     {agency.whatsappDisplay} — chat with us
                   </span>
                 </span>
-              </button>
+              </a>
               <div className="flex items-center gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                 <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600/20 to-violet-500/10 border border-white/10 flex items-center justify-center shrink-0">
                   <Clock className="w-4 h-4 text-violet-400" />
@@ -191,7 +244,11 @@ export default function Contact({ selectedService }) {
 
         <Reveal delay={0.15}>
           {submitted ? (
-            <div className="rounded-3xl border border-white/10 bg-surface-deep/80 p-8 sm:p-10 text-center shadow-[0_30px_80px_-40px_rgba(59,130,246,0.3)]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-3xl border border-white/10 bg-surface-deep/80 p-8 sm:p-10 text-center shadow-[0_30px_80px_-40px_rgba(59,130,246,0.3)]"
+            >
               <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-5">
                 <CheckCircle2 className="w-7 h-7 text-emerald-400" />
               </div>
@@ -203,8 +260,8 @@ export default function Contact({ selectedService }) {
                 <span className="text-zinc-200 font-medium">
                   {submitted.service}
                 </span>{" "}
-                has been noted. You can also send it directly via your email app
-                if you&apos;d like an instant thread.
+                has been sent to our founders. You can also open a direct email
+                thread or ping us on WhatsApp if urgent.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                 <a
@@ -229,6 +286,55 @@ export default function Contact({ selectedService }) {
               noValidate
               className="rounded-3xl border border-white/10 bg-surface-deep/80 p-6 sm:p-9 shadow-[0_30px_80px_-40px_rgba(59,130,246,0.3)]"
             >
+              {/* Honeypot anti-spam trap: hidden visually & from assistive tech */}
+              <div
+                aria-hidden="true"
+                className="absolute -left-[9999px] w-px h-px overflow-hidden"
+              >
+                <label htmlFor="cf-website">Website</label>
+                <input
+                  id="cf-website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  {...register("website")}
+                />
+              </div>
+
+              {submitError && (
+                <div
+                  role="alert"
+                  className="mb-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200"
+                >
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="font-medium text-red-100">
+                        {submitError.message}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2.5">
+                        <a
+                          href={buildMailto(submitError.values)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white transition-colors"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          Send via Email App
+                        </a>
+                        <a
+                          href={agency.whatsappLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 px-3.5 py-1.5 text-xs font-medium text-emerald-200 transition-colors"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          Chat on WhatsApp
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label
@@ -244,21 +350,6 @@ export default function Contact({ selectedService }) {
                     className={field}
                   />
                   <Err name="name" />
-                </div>
-                <div>
-                  <label
-                    htmlFor="cf-business"
-                    className="block text-xs font-medium text-zinc-400 mb-1.5"
-                  >
-                    Business Name *
-                  </label>
-                  <input
-                    id="cf-business"
-                    {...register("business_name")}
-                    placeholder="Acme Ventures"
-                    className={field}
-                  />
-                  <Err name="business_name" />
                 </div>
                 <div>
                   <label
@@ -278,10 +369,25 @@ export default function Contact({ selectedService }) {
                 </div>
                 <div>
                   <label
+                    htmlFor="cf-business"
+                    className="block text-xs font-medium text-zinc-400 mb-1.5"
+                  >
+                    Business Name (optional)
+                  </label>
+                  <input
+                    id="cf-business"
+                    {...register("business_name")}
+                    placeholder="Acme Ventures"
+                    className={field}
+                  />
+                  <Err name="business_name" />
+                </div>
+                <div>
+                  <label
                     htmlFor="cf-phone"
                     className="block text-xs font-medium text-zinc-400 mb-1.5"
                   >
-                    Phone / WhatsApp
+                    Phone / WhatsApp (optional)
                   </label>
                   <input
                     id="cf-phone"
@@ -293,8 +399,11 @@ export default function Contact({ selectedService }) {
                   <Err name="phone" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Service Required *
+                  <label
+                    id="cf-service-label"
+                    className="block text-xs font-medium text-zinc-400 mb-1.5"
+                  >
+                    Project Type *
                   </label>
                   <Controller
                     name="service"
@@ -302,13 +411,14 @@ export default function Contact({ selectedService }) {
                     render={({ field: f }) => (
                       <Select onValueChange={f.onChange} value={f.value}>
                         <SelectTrigger
-                          className={`h-11 rounded-xl bg-white/[0.04] text-sm data-[placeholder]:text-zinc-600 transition-all ${
+                          aria-labelledby="cf-service-label"
+                          className={`h-11 rounded-xl bg-white/[0.04] text-sm data-[placeholder]:text-zinc-500 transition-all ${
                             flash
                               ? "border-blue-400 ring-2 ring-blue-500/40"
                               : "border-white/10"
                           }`}
                         >
-                          <SelectValue placeholder="Select a service" />
+                          <SelectValue placeholder="Select a project type" />
                         </SelectTrigger>
                         <SelectContent>
                           {serviceOptions.map((o) => (
@@ -323,16 +433,22 @@ export default function Contact({ selectedService }) {
                   <Err name="service" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Estimated Budget (optional)
+                  <label
+                    id="cf-budget-label"
+                    className="block text-xs font-medium text-zinc-400 mb-1.5"
+                  >
+                    Budget Range (optional)
                   </label>
                   <Controller
                     name="budget"
                     control={control}
                     render={({ field: f }) => (
                       <Select onValueChange={f.onChange} value={f.value}>
-                        <SelectTrigger className="h-11 rounded-xl bg-white/[0.04] border-white/10 text-sm data-[placeholder]:text-zinc-600">
-                          <SelectValue placeholder="Select a range" />
+                        <SelectTrigger
+                          aria-labelledby="cf-budget-label"
+                          className="h-11 rounded-xl bg-white/[0.04] border-white/10 text-sm data-[placeholder]:text-zinc-500"
+                        >
+                          <SelectValue placeholder="Select a budget range" />
                         </SelectTrigger>
                         <SelectContent>
                           {budgetOptions.map((o) => (
@@ -350,14 +466,14 @@ export default function Contact({ selectedService }) {
                     htmlFor="cf-details"
                     className="block text-xs font-medium text-zinc-400 mb-1.5"
                   >
-                    Project Details *
+                    Message *
                   </label>
                   <textarea
                     id="cf-details"
                     rows={5}
                     {...register("details")}
-                    placeholder="Tell us about your project, goals and timeline..."
-                    className="w-full rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm text-white placeholder:text-zinc-600 focus:border-blue-500/60 focus:outline-none transition-colors resize-none"
+                    placeholder="Tell us about your project, goals, and timeline..."
+                    className="w-full rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:border-blue-500/60 focus:outline-none transition-colors resize-none"
                   />
                   <Err name="details" />
                 </div>
