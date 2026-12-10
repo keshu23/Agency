@@ -1,3 +1,7 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Instagram,
   Facebook,
@@ -15,6 +19,18 @@ import { scrollToSection } from "@/lib/scroll";
 const socialIcons = { Instagram, Facebook, Linkedin, Twitter };
 
 export default function Footer() {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const handleHashLink = (e, hash) => {
+    e.preventDefault();
+    if (pathname === "/") {
+      scrollToSection(hash);
+    } else {
+      router.push(`/${hash}`);
+    }
+  };
+
   return (
     <footer className="relative border-t border-white/[0.06] bg-surface-deep/40">
       <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-16 pb-8">
@@ -53,11 +69,8 @@ export default function Footer() {
               {navLinks.map((l) => (
                 <li key={l.href}>
                   <a
-                    href={l.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection(l.href);
-                    }}
+                    href={pathname === "/" ? l.href : `/${l.href}`}
+                    onClick={(e) => handleHashLink(e, l.href)}
                     className="text-sm text-zinc-400 hover:text-white transition-colors"
                   >
                     {l.label}
@@ -75,11 +88,8 @@ export default function Footer() {
               {services.map((s) => (
                 <li key={s.title}>
                   <a
-                    href="#services"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection("#services");
-                    }}
+                    href={pathname === "/" ? "#services" : "/#services"}
+                    onClick={(e) => handleHashLink(e, "#services")}
                     className="text-sm text-zinc-400 hover:text-white transition-colors"
                   >
                     {s.title}
@@ -111,7 +121,8 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-white transition-colors"
                 >
-                  {agency.whatsappDisplay} (WhatsApp · {agency.whatsappContactName})
+                  {agency.whatsappDisplay} (WhatsApp ·{" "}
+                  {agency.whatsappContactName})
                 </a>
               </li>
               <li className="flex items-start gap-3">
@@ -123,11 +134,28 @@ export default function Footer() {
         </div>
 
         <div className="mt-14 pt-7 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-zinc-600">
-            &copy; {new Date().getFullYear()} {agency.name}. All rights
-            reserved.
-          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-500">
+            <p>
+              &copy; {new Date().getFullYear()} {agency.name}. All rights
+              reserved.
+            </p>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/privacy-policy"
+                className="hover:text-white transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms-of-service"
+                className="hover:text-white transition-colors"
+              >
+                Terms of Service
+              </Link>
+            </div>
+          </div>
           <button
+            type="button"
             onClick={() =>
               window.__lenis
                 ? window.__lenis.scrollTo(0, { duration: 1.2 })
