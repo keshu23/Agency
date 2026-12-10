@@ -120,7 +120,11 @@ export default function Hero() {
                         <div className="relative rounded-[1.75rem] overflow-hidden border border-white/10 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.85)]">
                             <img
                                 src={hero.image}
-                                alt="Abstract 3D chrome sculpture with blue and violet glow"
+                                alt="Abstract 3D chrome sculpture with blue and violet glow representing Agency0101 digital craft"
+                                width={1200}
+                                height={900}
+                                fetchPriority="high"
+                                decoding="async"
                                 className="w-full aspect-[4/3] object-cover"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-[#07080B]/70 via-transparent to-transparent pointer-events-none" />
